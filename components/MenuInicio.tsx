@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type JuegoMenu = "trazos" | "colorear" | "aventura" | "numeros" | "vocales" | "contar" | "escuchar_num" | "escuchar_voc" | "pronunciar" | "ordenar" | "falta" | "masomenos" | "sumar" | "antesdespues" | "lectura" | "colores" | "frutas_color" | "nat_color" | "pintar";
+type JuegoMenu = "trazos" | "colorear" | "aventura" | "numeros" | "vocales" | "contar" | "escuchar_num" | "escuchar_voc" | "pronunciar" | "ordenar" | "falta" | "masomenos" | "sumar" | "antesdespues" | "lectura" | "colores" | "frutas_color" | "nat_color" | "pintar" | "pintar_libre";
 
 interface MenuInicioProps {
   onJuego: (juego: JuegoMenu) => void;
@@ -47,7 +47,8 @@ const AREAS: AreaDef[] = [
       { id: "colores",      emoji: "🌈",  etiqueta: "Colores",    color: "#EC407A", sombra: "#AD1457", textColor: "#ffffff" },
       { id: "frutas_color", emoji: "🍓",  etiqueta: "Frutas",     color: "#E8604F", sombra: "#B23A2C", textColor: "#ffffff" },
       { id: "nat_color",    emoji: "🌿",  etiqueta: "Naturaleza", color: "#5BCB77", sombra: "#3BA055", textColor: "#ffffff" },
-      { id: "pintar",       emoji: "🖌️",  etiqueta: "Pintar",     color: "#4A90D9", sombra: "#2A6CB0", textColor: "#ffffff" },
+      { id: "pintar",       emoji: "🖌️",  etiqueta: "Pintar",       color: "#4A90D9", sombra: "#2A6CB0", textColor: "#ffffff" },
+      { id: "pintar_libre", emoji: "🎨",  etiqueta: "Pintar libre", color: "#F4A62A", sombra: "#C47A00", textColor: "#ffffff" },
     ],
   },
   {
@@ -74,6 +75,17 @@ const AREAS: AreaDef[] = [
   },
 ];
 
+// Nº de columnas según cuántos botones hay, para repartirlos por toda la pantalla
+// manteniendo celdas lo más cuadradas posible (pocos = grandes, muchos = más columnas).
+function columnasPara(n: number): number {
+  if (n <= 1) return 1;
+  if (n <= 2) return 2;
+  if (n <= 4) return 2;   // 3-4 → 2 columnas (2×2)
+  if (n <= 6) return 3;   // 5-6 → 3 columnas
+  if (n <= 9) return 3;   // 7-9 → 3 columnas
+  return 4;               // 10+ → 4 columnas
+}
+
 export default function MenuInicio({ onJuego, contador, umbral, onPremio, juegosActivos }: MenuInicioProps) {
   const router = useRouter();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -98,106 +110,118 @@ export default function MenuInicio({ onJuego, contador, umbral, onPremio, juegos
       style={{
         background: "radial-gradient(circle at 15% 10%, #FFF7DE 0%, transparent 28%), radial-gradient(circle at 88% 85%, #DFF3E4 0%, transparent 30%), #EAF6FF",
         fontFamily: "ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif",
-        gap: "clamp(12px, 2.5vh, 24px)",
-        overflowY: "auto",
-        paddingTop: 16,
-        paddingBottom: 20,
+        gap: "clamp(8px, 1.5vh, 16px)",
+        padding: "max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom))",
         height: "100dvh",
+        overflow: "hidden",
       }}
     >
-      {/* Título */}
-      <div className="text-center" style={{ flexShrink: 0 }}>
-        <div style={{ fontSize: "clamp(48px, 10vw, 80px)", lineHeight: 1 }}>
-          {areaSel ? areaSel.emoji : "⭐"}
-        </div>
-        <h1 style={{
-          fontSize: "clamp(32px, 6vw, 60px)",
-          fontWeight: 900, color: "#2A4D69",
-          letterSpacing: 2,
-          textShadow: "0 4px 0 rgba(255,255,255,0.8)",
-          marginTop: 8,
-        }}>
-          {areaSel ? areaSel.etiqueta : "Caminitos"}
-        </h1>
-      </div>
-
-      {/* Botón premio (solo en el menú de áreas) */}
-      {!areaSel && (
-        <div style={{ flexShrink: 0, width: "100%", maxWidth: 700 }}>
-          <BotonazoMrPremio contador={contador} umbral={umbral} onPremio={onPremio} />
-        </div>
-      )}
-
-      {areaSel ? (
-        <>
-          {/* Grid de juegos del área */}
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            gap: "clamp(8px, 1.5vw, 12px)",
-            width: "100%",
-            maxWidth: 700,
-            flexShrink: 0,
+      {/* Cabecera: título + (premio o volver) en una barra compacta */}
+      <div style={{ flexShrink: 0, width: "100%", maxWidth: 760, display: "flex", flexDirection: "column", gap: "clamp(6px, 1.2vh, 12px)" }}>
+        {/* Título compacto en fila */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12 }}>
+          <span style={{ fontSize: "clamp(30px, 6vw, 48px)", lineHeight: 1 }}>
+            {areaSel ? areaSel.emoji : "⭐"}
+          </span>
+          <h1 style={{
+            fontSize: "clamp(24px, 5vw, 44px)",
+            fontWeight: 900, color: "#2A4D69",
+            letterSpacing: 1,
+            textShadow: "0 3px 0 rgba(255,255,255,0.8)",
           }}>
-            {areaSel.juegos.filter(j => activo(j.id)).map(j => (
-              <BotonazoMenu
-                key={j.id}
-                emoji={j.emoji}
-                etiqueta={j.etiqueta}
-                color={j.color}
-                sombra={j.sombra}
-                textColor={j.textColor}
-                onClick={() => onJuego(j.id)}
-              />
-            ))}
-          </div>
+            {areaSel ? areaSel.etiqueta : "Caminitos"}
+          </h1>
+        </div>
 
-          {/* Botón volver a las áreas */}
+        {/* Premio (menú de áreas) o Volver (dentro de un área) */}
+        {!areaSel ? (
+          <BotonazoMrPremio contador={contador} umbral={umbral} onPremio={onPremio} />
+        ) : (
           <button
             onClick={() => setAreaSel(null)}
             style={{
-              flexShrink: 0,
-              minHeight: "clamp(56px, 10vw, 72px)",
-              padding: "0 28px",
+              width: "100%",
+              minHeight: "clamp(48px, 8vw, 64px)",
+              padding: "0 24px",
               border: "none",
-              borderRadius: 20,
+              borderRadius: 18,
               background: "#ffffff",
               boxShadow: "0 4px 0 rgba(0,0,0,.12)",
               display: "flex",
               alignItems: "center",
+              justifyContent: "center",
               gap: 10,
               cursor: "pointer",
               touchAction: "manipulation",
             }}
           >
-            <span style={{ fontSize: "clamp(24px, 5vw, 34px)", lineHeight: 1 }}>🏠</span>
-            <span style={{ fontSize: "clamp(16px, 3vw, 22px)", fontWeight: 900, color: "#2A4D69" }}>
+            <span style={{ fontSize: "clamp(22px, 4vw, 30px)", lineHeight: 1 }}>🏠</span>
+            <span style={{ fontSize: "clamp(15px, 2.6vw, 20px)", fontWeight: 900, color: "#2A4D69" }}>
               Volver
             </span>
           </button>
-        </>
+        )}
+      </div>
+
+      {/* Grid que ocupa TODO el alto restante */}
+      {areaSel ? (
+        (() => {
+          const juegos = areaSel.juegos.filter(j => activo(j.id));
+          const cols = columnasPara(juegos.length);
+          return (
+            <div style={{
+              flex: 1,
+              minHeight: 0,
+              width: "100%",
+              maxWidth: 760,
+              display: "grid",
+              gridTemplateColumns: `repeat(${cols}, 1fr)`,
+              gridAutoRows: "1fr",
+              gap: "clamp(8px, 1.5vw, 14px)",
+            }}>
+              {juegos.map(j => (
+                <BotonazoMenu
+                  key={j.id}
+                  emoji={j.emoji}
+                  etiqueta={j.etiqueta}
+                  color={j.color}
+                  sombra={j.sombra}
+                  textColor={j.textColor}
+                  onClick={() => onJuego(j.id)}
+                />
+              ))}
+            </div>
+          );
+        })()
       ) : (
-        /* Grid de áreas (2 columnas) */
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(2, 1fr)",
-          gap: "clamp(12px, 2vw, 18px)",
-          width: "100%",
-          maxWidth: 700,
-          flexShrink: 0,
-        }}>
-          {AREAS.filter(areaTieneJuegos).map(area => (
-            <BotonazoArea
-              key={area.id}
-              emoji={area.emoji}
-              etiqueta={area.etiqueta}
-              color={area.color}
-              sombra={area.sombra}
-              textColor={area.textColor}
-              onClick={() => setAreaSel(area)}
-            />
-          ))}
-        </div>
+        (() => {
+          const areas = AREAS.filter(areaTieneJuegos);
+          const cols = columnasPara(areas.length);
+          return (
+            <div style={{
+              flex: 1,
+              minHeight: 0,
+              width: "100%",
+              maxWidth: 760,
+              display: "grid",
+              gridTemplateColumns: `repeat(${cols}, 1fr)`,
+              gridAutoRows: "1fr",
+              gap: "clamp(10px, 2vw, 18px)",
+            }}>
+              {areas.map(area => (
+                <BotonazoArea
+                  key={area.id}
+                  emoji={area.emoji}
+                  etiqueta={area.etiqueta}
+                  color={area.color}
+                  sombra={area.sombra}
+                  textColor={area.textColor}
+                  onClick={() => setAreaSel(area)}
+                />
+              ))}
+            </div>
+          );
+        })()
       )}
 
       {/* Botón invisible 3s → /padres */}
@@ -299,7 +323,8 @@ function BotonazoArea({
       onClick={onClick}
       style={{
         width: "100%",
-        minHeight: "clamp(110px, 22vw, 170px)",
+        height: "100%",
+        minHeight: "clamp(96px, 20vw, 220px)",
         border: "none",
         borderRadius: 28,
         background: color,
@@ -308,7 +333,7 @@ function BotonazoArea({
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 8,
+        gap: "4%",
         cursor: "pointer",
         transition: "transform .1s, box-shadow .1s",
         touchAction: "manipulation",
@@ -327,9 +352,9 @@ function BotonazoArea({
         (e.currentTarget as HTMLButtonElement).style.boxShadow = `0 7px 0 ${sombra}`;
       }}
     >
-      <span style={{ fontSize: "clamp(40px, 9vw, 64px)", lineHeight: 1 }}>{emoji}</span>
+      <span style={{ fontSize: "clamp(48px, 11vmin, 96px)", lineHeight: 1 }}>{emoji}</span>
       <span style={{
-        fontSize: "clamp(16px, 3.5vw, 26px)",
+        fontSize: "clamp(18px, 4vmin, 34px)",
         fontWeight: 900,
         color: textColor,
         letterSpacing: 0.5,
@@ -353,7 +378,8 @@ function BotonazoMenu({
       onClick={onClick}
       style={{
         width: "100%",
-        minHeight: "clamp(64px, 12vw, 90px)",
+        height: "100%",
+        minHeight: "clamp(72px, 14vw, 200px)",
         border: "none",
         borderRadius: 20,
         background: color,
@@ -362,11 +388,11 @@ function BotonazoMenu({
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 3,
+        gap: "4%",
         cursor: "pointer",
         transition: "transform .1s, box-shadow .1s",
         touchAction: "manipulation",
-        padding: "8px 4px",
+        padding: "10px 6px",
       }}
       onPointerDown={e => {
         (e.currentTarget as HTMLButtonElement).style.transform = "scale(.96) translateY(3px)";
@@ -381,9 +407,9 @@ function BotonazoMenu({
         (e.currentTarget as HTMLButtonElement).style.boxShadow = `0 5px 0 ${sombra}`;
       }}
     >
-      <span style={{ fontSize: "clamp(22px, 5vw, 32px)", lineHeight: 1 }}>{emoji}</span>
+      <span style={{ fontSize: "clamp(32px, 8vmin, 64px)", lineHeight: 1 }}>{emoji}</span>
       <span style={{
-        fontSize: "clamp(10px, 2.2vw, 15px)",
+        fontSize: "clamp(13px, 3vmin, 24px)",
         fontWeight: 900,
         color: textColor,
         letterSpacing: 0.3,

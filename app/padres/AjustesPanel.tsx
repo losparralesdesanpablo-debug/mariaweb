@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase-browser";
-import type { Nino, ConfiguracionNino } from "@/lib/types";
+import type { Nino, ConfiguracionNino, ModoEntrada } from "@/lib/types";
 import { CONFIG_DEFAULT } from "@/lib/types";
 
 interface AjustesPanelProps {
@@ -16,6 +16,7 @@ export default function AjustesPanel({ nino }: AjustesPanelProps) {
   const [pctCompletar, setPctCompletar] = useState(cfg.porcentaje_para_completar);
   const [sonido, setSonido] = useState(cfg.sonido);
   const [voz, setVoz] = useState(cfg.voz);
+  const [modoEntrada, setModoEntrada] = useState<ModoEntrada>(cfg.modo_entrada ?? "pen");
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -29,6 +30,7 @@ export default function AjustesPanel({ nino }: AjustesPanelProps) {
       porcentaje_para_completar: pctCompletar,
       sonido,
       voz,
+      modo_entrada: modoEntrada,
     };
     const { error } = await supabase
       .from("ninos")
@@ -111,6 +113,36 @@ export default function AjustesPanel({ nino }: AjustesPanelProps) {
           />
         </div>
 
+        {/* Modo de entrada: lápiz o dedo */}
+        <div
+          className="rounded-3xl p-5"
+          style={{ background: "rgba(255,255,255,0.8)" }}
+        >
+          <label className="block font-bold mb-1">
+            ✏️ Cómo dibuja
+          </label>
+          <p className="text-sm mb-4" style={{ color: "#8AA7BC" }}>
+            En los juegos de dibujar y trazar. En modo <b>Lápiz</b>, apoyar la mano
+            en la pantalla no interrumpe el Apple Pencil. En modo <b>Dedo</b>, dibuja con el dedo.
+          </p>
+          <div className="flex gap-3">
+            <ModoBoton
+              emoji="✏️"
+              label="Lápiz"
+              desc="Solo Apple Pencil"
+              activo={modoEntrada === "pen"}
+              onClick={() => setModoEntrada("pen")}
+            />
+            <ModoBoton
+              emoji="🖐️"
+              label="Dedo"
+              desc="Solo el dedo"
+              activo={modoEntrada === "touch"}
+              onClick={() => setModoEntrada("touch")}
+            />
+          </div>
+        </div>
+
         <button
           className="btn-padres primario"
           onClick={handleGuardar}
@@ -129,6 +161,35 @@ export default function AjustesPanel({ nino }: AjustesPanelProps) {
         )}
       </div>
     </div>
+  );
+}
+
+function ModoBoton({
+  emoji, label, desc, activo, onClick,
+}: {
+  emoji: string; label: string; desc: string; activo: boolean; onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        flex: 1,
+        borderRadius: 20,
+        border: activo ? "3px solid #5BCB77" : "3px solid #BFE0F2",
+        background: activo ? "rgba(91,203,119,0.15)" : "#fff",
+        cursor: "pointer",
+        padding: "16px 10px",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 4,
+        transition: "all .15s",
+      }}
+    >
+      <span style={{ fontSize: 40, lineHeight: 1 }}>{emoji}</span>
+      <span style={{ fontWeight: 900, fontSize: 18, color: "#2A4D69" }}>{label}</span>
+      <span style={{ fontSize: 12, color: "#8AA7BC" }}>{desc}</span>
+    </button>
   );
 }
 

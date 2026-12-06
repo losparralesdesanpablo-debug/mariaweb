@@ -22,10 +22,11 @@ import ColoresCanvas from "./ColoresCanvas";
 import EmojiColorCanvas, { SET_FRUTAS, SET_NATURALEZA } from "./EmojiColorCanvas";
 import PintarColorCanvas from "./PintarColorCanvas";
 import { setNinoId, iniciarReintentoCola } from "@/lib/trazo-store";
+import { setModoEntrada } from "@/lib/modo-entrada";
 import type { Actividad, ConfiguracionNino, VideoPremio, Palabra, PalabraProgreso } from "@/lib/types";
 import { CONFIG_DEFAULT } from "@/lib/types";
 
-type Modo = "pin" | "menu" | "video" | "trazos" | "colorear" | "aventura" | "numeros" | "vocales" | "contar" | "escuchar_num" | "escuchar_voc" | "pronunciar" | "ordenar" | "falta" | "masomenos" | "sumar" | "antesdespues" | "lectura" | "colores" | "frutas_color" | "nat_color" | "pintar";
+type Modo = "pin" | "menu" | "video" | "trazos" | "colorear" | "aventura" | "numeros" | "vocales" | "contar" | "escuchar_num" | "escuchar_voc" | "pronunciar" | "ordenar" | "falta" | "masomenos" | "sumar" | "antesdespues" | "lectura" | "colores" | "frutas_color" | "nat_color" | "pintar" | "pintar_libre";
 
 interface ZonaNinaProps {
   actividades: Actividad[];
@@ -71,6 +72,10 @@ export default function ZonaNina({ actividades, config, ninoId, ninoNombre, nino
     if (ninoId) setNinoId(ninoId);
     iniciarReintentoCola();
   }, [ninoId]);
+
+  useEffect(() => {
+    setModoEntrada(config.modo_entrada ?? "pen");
+  }, [config.modo_entrada]);
 
   function actividadId(codigo: string): string {
     return actividadIdMap.get(codigo) ?? "";
@@ -244,6 +249,16 @@ export default function ZonaNina({ actividades, config, ninoId, ninoNombre, nino
       <PintarColorCanvas
         sonido={config.sonido}
         voz={config.voz}
+        onVolver={juegoCompletado}
+      />
+    );
+  }
+  if (modo === "pintar_libre") {
+    return (
+      <PintarColorCanvas
+        sonido={config.sonido}
+        voz={config.voz}
+        libre
         onVolver={juegoCompletado}
       />
     );

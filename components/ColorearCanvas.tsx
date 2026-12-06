@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useCallback, useState } from "react";
 import { DIBUJOS } from "@/lib/dibujos";
+import { aceptaPuntero } from "@/lib/modo-entrada";
 
 // ─── Audio ────────────────────────────────────────────────────────────────────
 
@@ -250,6 +251,7 @@ export default function ColorearCanvas({ sonido, voz, onCambiarModo }: ColorearC
 
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     e.preventDefault();
+    if (!aceptaPuntero(e)) return;
     getAudio();
 
     const canvas = canvasRef.current!;

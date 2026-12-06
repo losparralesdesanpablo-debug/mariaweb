@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { pip, fanfarria, hablar } from "./aventura/utils";
+import { aceptaPuntero } from "@/lib/modo-entrada";
 
 const COLORES = [
   { id: "rojo",     nombre: "rojo",     hex: "#E8604F" },
@@ -25,6 +26,8 @@ type Pincel = (typeof PINCELES)[number];
 interface PintarColorCanvasProps {
   sonido: boolean;
   voz: boolean;
+  /** Modo libre: elige cualquier color y pinta sin que le pidan uno concreto. */
+  libre?: boolean;
   onVolver: (completado: boolean) => void;
 }
 
@@ -33,14 +36,14 @@ function otroColor(actualId: string): Color {
   return otros[Math.floor(Math.random() * otros.length)];
 }
 
-export default function PintarColorCanvas({ sonido, voz, onVolver }: PintarColorCanvasProps) {
+export default function PintarColorCanvas({ sonido, voz, libre = false, onVolver }: PintarColorCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const pintandoRef = useRef(false);
   const ultimoRef = useRef<{ x: number; y: number } | null>(null);
 
   const [pedido, setPedido] = useState<Color>(() => COLORES[Math.floor(Math.random() * COLORES.length)]);
-  const [seleccionado, setSeleccionado] = useState<Color | null>(null);
+  const [seleccionado, setSeleccionado] = useState<Color | null>(libre ? COLORES[0] : null);
   const [pincel, setPincel] = useState<Pincel>(PINCELES[0]);
   const [celebrando, setCelebrando] = useState(false);
   const [completadas, setCompletadas] = useState(0);
@@ -63,9 +66,13 @@ export default function PintarColorCanvas({ sonido, voz, onVolver }: PintarColor
   }, []);
 
   useEffect(() => {
+    if (libre) {
+      if (voz) hablar("Pinta lo que quieras");
+      return;
+    }
     if (voz) hablar(`Elige el color ${pedido.nombre} y pinta`);
     yaCelebroRef.current = false;
-  }, [pedido, voz]);
+  }, [pedido, voz, libre]);
 
   function limpiarTimer() {
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
@@ -77,12 +84,14 @@ export default function PintarColorCanvas({ sonido, voz, onVolver }: PintarColor
   }
 
   function empezar(e: React.PointerEvent) {
-    if (!seleccionado || seleccionado.id !== pedido.id) {
+    if (!aceptaPuntero(e)) return;
+    if (!libre && (!seleccionado || seleccionado.id !== pedido.id)) {
       // Recuerda amablemente qué color toca, no bloquea
       if (voz) hablar(`Elige primero el color ${pedido.nombre}`);
       if (sonido) pip(200, 0.2, 0.14, "sine");
       return;
     }
+    if (!seleccionado) return;
     pintandoRef.current = true;
     ultimoRef.current = coord(e);
     // Marca un punto por si solo toca sin arrastrar
@@ -99,6 +108,7 @@ export default function PintarColorCanvas({ sonido, voz, onVolver }: PintarColor
 
   function mover(e: React.PointerEvent) {
     if (!pintandoRef.current) return;
+    if (!aceptaPuntero(e)) return;
     const ctx = ctxRef.current;
     const ultimo = ultimoRef.current;
     if (!ctx || !ultimo || !seleccionado) return;
@@ -130,6 +140,11 @@ export default function PintarColorCanvas({ sonido, voz, onVolver }: PintarColor
   function celebrarSiToca() {
     if (yaCelebroRef.current) return;
     yaCelebroRef.current = true;
+    if (libre) {
+      // En modo libre no interrumpimos: solo marcamos que ya hubo actividad.
+      setCompletadas(n => n + 1);
+      return;
+    }
     setCelebrando(true);
     if (sonido) fanfarria();
     if (voz) setTimeout(() => hablar(`¡Muy bien! Estás pintando de ${pedido.nombre}`), 400);
@@ -200,7 +215,9 @@ export default function PintarColorCanvas({ sonido, voz, onVolver }: PintarColor
         color: "#1a3a5c", boxShadow: "0 4px 16px rgba(0,0,0,.12)", zIndex: 40,
         whiteSpace: "nowrap",
       }}>
-        {celebrando
+        {libre
+          ? "Pinta lo que quieras 🎨"
+          : celebrando
           ? "¡Muy bien! 🎉"
           : <>Pinta de <span style={{ color: pedido.hex }}>{pedido.nombre}</span></>}
       </div>
@@ -217,16 +234,18 @@ export default function PintarColorCanvas({ sonido, voz, onVolver }: PintarColor
         >
           🧽
         </button>
-        <button
-          onClick={nuevoColor}
-          style={{
-            background: "rgba(255,255,255,.8)", border: "none",
-            fontSize: 24, borderRadius: 16, width: 56, height: 56, cursor: "pointer",
-          }}
-          aria-label="Otro color"
-        >
-          🔄
-        </button>
+        {!libre && (
+          <button
+            onClick={nuevoColor}
+            style={{
+              background: "rgba(255,255,255,.8)", border: "none",
+              fontSize: 24, borderRadius: 16, width: 56, height: 56, cursor: "pointer",
+            }}
+            aria-label="Otro color"
+          >
+            🔄
+          </button>
+        )}
       </div>
 
       {/* Selector de pinceles (derecha, centrado vertical) */}
@@ -281,7 +300,7 @@ export default function PintarColorCanvas({ sonido, voz, onVolver }: PintarColor
       }}>
         {COLORES.map(c => {
           const activo = seleccionado?.id === c.id;
-          const esPedido = pedido.id === c.id;
+          const esPedido = !libre && pedido.id === c.id;
           return (
             <button
               key={c.id}

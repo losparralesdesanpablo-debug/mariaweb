@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useCallback, useState } from "react";
+import { aceptaPuntero } from "@/lib/modo-entrada";
 
 // ─── Audio helpers ────────────────────────────────────────────────────────────
 
@@ -361,7 +362,9 @@ export default function VocalTrazoCanvas({ sonido, voz, tolerancia_px, porcentaj
   }, [cargarVocal]);
 
   const onPointerDown = useCallback((e: PointerEvent) => {
-    e.preventDefault(); getAudio();
+    e.preventDefault();
+    if (!aceptaPuntero(e)) return;
+    getAudio();
     if (completadoRef.current) return;
     dibujandoRef.current = true;
     (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
@@ -372,6 +375,7 @@ export default function VocalTrazoCanvas({ sonido, voz, tolerancia_px, porcentaj
 
   const onPointerMove = useCallback((e: PointerEvent) => {
     if (!dibujandoRef.current || completadoRef.current) return;
+    if (!aceptaPuntero(e)) return;
     e.preventDefault();
     const eventos = e.getCoalescedEvents?.() ?? [e];
     const t = trazoLibreRef.current[trazoLibreRef.current.length-1];

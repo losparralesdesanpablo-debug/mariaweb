@@ -3,6 +3,7 @@
 import { useEffect, useRef, useCallback, useState } from "react";
 import type { Actividad, ConfiguracionNino } from "@/lib/types";
 import { guardarIntento } from "@/lib/trazo-store";
+import { aceptaPuntero } from "@/lib/modo-entrada";
 import { FRASES_NIVEL } from "@/lib/types";
 
 // ─── Tipos internos ───────────────────────────────────────────────────────────
@@ -548,6 +549,7 @@ export default function TrazoCanvas({
   const onPointerDown = useCallback(
     (e: PointerEvent) => {
       e.preventDefault();
+      if (!aceptaPuntero(e)) return;
       getAudio(); // desbloquea WebAudio en iOS en el primer gesto
       if (completadoRef.current) return;
 
@@ -579,6 +581,7 @@ export default function TrazoCanvas({
   const onPointerMove = useCallback(
     (e: PointerEvent) => {
       if (!dibujandoRef.current || completadoRef.current) return;
+      if (!aceptaPuntero(e)) return;
       if (e.pointerId !== pointerActivoRef.current) return;
       if (e.width > 40) return;
       e.preventDefault();
